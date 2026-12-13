@@ -127,9 +127,13 @@ const ASSETS = {
     setStatus("loading");
     head = new TalkingHead($("avatar"), { lipsyncModules: [], cameraView: "upper", cameraDistance: -1, mixerGainSpeech: 3 });
     const AVATAR_CDN = "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@main/avatars/mpfb.glb";
-    let av = ASSETS.avatarUrl;
-    await head.showAvatar({ url: av, body: "M", avatarMood: "neutral", lipsyncLang: "en", ttsLang: "ar-EG" },
-      (ev) => { if (ev.lengthComputable) setStatus("loading", " " + Math.min(100, Math.round(ev.loaded / ev.total * 100)) + "%"); });
+    const avOpts = { body: "M", avatarMood: "neutral", lipsyncLang: "en", ttsLang: "ar-EG" };
+    try {
+      await head.showAvatar(Object.assign({ url: ASSETS.avatarUrl }, avOpts), (ev) => { if (ev.lengthComputable) setStatus("loading", " " + Math.min(100, Math.round(ev.loaded / ev.total * 100)) + "%"); });
+    } catch (e) {
+      console.warn("local avatar failed, using CDN:", e);
+      await head.showAvatar(Object.assign({ url: AVATAR_CDN }, avOpts));
+    }
     try {
       await head.audioCtx.audioWorklet.addModule(ASSETS.workletUrl);
       headaudio = new HeadAudio(head.audioCtx, { visemeMinMs: 120 });
