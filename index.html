@@ -64,12 +64,7 @@
  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"
 }}
 </script>
-<script type="module">
-import { TalkingHead } from "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/modules/talkinghead.mjs";
-import { HeadAudio } from "https://cdn.jsdelivr.net/gh/met4citizen/HeadAudio@main/dist/headaudio.min.mjs";
-window.NYV = { TalkingHead, HeadAudio };
-window.dispatchEvent(new Event("nyv-ready"));
-</script>
+
 <script>
 const ASSETS = {
   workletUrl: "https://cdn.jsdelivr.net/gh/met4citizen/HeadAudio@main/dist/headworklet.min.mjs",
@@ -80,7 +75,7 @@ const ASSETS = {
 <script>
 (function () {
   "use strict";
-  const { TalkingHead, HeadAudio } = window.NYV;
+  let TalkingHead = null, HeadAudio = null;
   const WORKER = "https://nyveq-agent.nyveq.workers.dev";
   const TTS_MAX = 480;
   const $ = (id) => document.getElementById(id);
@@ -111,8 +106,14 @@ const ASSETS = {
     return out;
   }
 
+  async function loadEngine() {
+    const t = await import("https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/modules/talkinghead.mjs");
+    const h = await import("https://cdn.jsdelivr.net/gh/met4citizen/HeadAudio@main/dist/headaudio.min.mjs");
+    TalkingHead = t.TalkingHead; HeadAudio = h.HeadAudio;
+  }
+
   const hasWebGL = (() => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; } })();
-  const NOGL = { ar: "المتصفح ده مش بيدعم رسم الأفاتار (WebGL مقفول). تقدر تكلم الوكيل عادي وتسمع صوته، بس الوش مش هيظهر.", en: "This browser can't render the 3D avatar (WebGL is off). You can still chat with the agent and hear its voice; the face just won't show." };
+  const NOGL = { ar: "الرسم ثلاثي الأبعاد مش شغال على المتصفح ده (WebGL مقفول أو محرك الرسم مش محمّل). تقدر تكلم الوكيل عادي وتسمع صوته، بس الوش مش هيظهر.", en: "3D rendering isn't available in this browser (WebGL off or engine not loaded). You can still chat with the agent and hear its voice; the face just won't show." };
 
   function showNoWebGL() {
     $("avatar").style.display = "none";
@@ -122,7 +123,7 @@ const ASSETS = {
   }
 
   async function initAvatar() {
-    if (!hasWebGL) { showNoWebGL(); setStatus("ready"); return; }
+    if (!hasWebGL || !TalkingHead) { showNoWebGL(); setStatus("ready"); return; }
     setStatus("loading");
     head = new TalkingHead($("avatar"), { lipsyncModules: [], cameraView: "upper", cameraDistance: -1, mixerGainSpeech: 3 });
     const AVATAR_CDN = "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@main/avatars/mpfb.glb";
@@ -243,11 +244,12 @@ const ASSETS = {
   }
   $("langBtn").addEventListener("click", () => { lang = lang === "ar" ? "en" : "ar"; applyLang(); });
 
-  function boot(){
+  async function boot(){
     applyLang();
-    initAvatar().catch((e) => { console.error(e); $("status").textContent = String(e); });
+    try { await loadEngine(); } catch (e) { console.warn("engine load failed:", e); }
+    initAvatar().catch((e) => { console.error(e); });
   }
-  if (window.NYV) boot(); else window.addEventListener("nyv-ready", boot);
+  boot();
 })();
 </script>
 </body>
