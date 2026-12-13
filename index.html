@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>نيفيك · كلم الوكيل</title>
+<style>
+  :root{--bg:#0d0e11;--panel:#15171c;--line:#262a32;--gold:#c9a227;--gold2:#e3bf4a;--txt:#f2f3f5;--muted:#9aa0ab}
+  *{box-sizing:border-box}html,body{height:100%}
+  body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#1a1d24 0%,var(--bg) 60%);color:var(--txt);
+    font-family:"Segoe UI",system-ui,-apple-system,"Noto Sans Arabic",Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:rgba(13,14,17,.75);z-index:5}
+  .brand{font-weight:700;letter-spacing:.5px}.brand b{color:var(--gold)}.tag{font-size:12px;color:var(--muted)}.spacer{flex:1}
+  button{font-family:inherit;cursor:pointer}
+  .ghost{background:transparent;color:var(--txt);border:1px solid var(--line);padding:7px 12px;border-radius:999px;font-size:13px}
+  .ghost:hover{border-color:var(--gold);color:var(--gold2)}
+  #stage{position:relative;flex:1;min-height:0}
+  #avatar{display:block;width:100%;height:100%}
+  #hint{position:absolute;inset-inline:0;bottom:8px;text-align:center;font-size:12px;color:var(--muted);pointer-events:none;padding:0 16px}
+  #log{position:absolute;inset-inline:12px;top:10px;max-height:36%;overflow:auto;display:flex;flex-direction:column;gap:8px}
+  .bub{max-width:88%;padding:9px 13px;border-radius:14px;font-size:14px;line-height:1.6;border:1px solid var(--line);background:rgba(21,23,28,.94)}
+  .bub.user{align-self:flex-start;border-color:#2f3542;color:#cfd4dc}
+  .bub.agent{align-self:flex-end;border-color:rgba(201,162,39,.45)}
+  footer{padding:10px 12px 14px;border-top:1px solid var(--line);background:var(--panel);z-index:5}
+  .row{display:flex;gap:8px;align-items:center}
+  #text{flex:1;min-width:0;background:#0f1116;color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px;font-family:inherit}
+  #text:focus{outline:none;border-color:var(--gold)}
+  #send{background:var(--gold);color:#171307;border:0;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px}
+  #send:disabled{opacity:.5}
+  #mic{width:100%;margin-top:10px;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:700;
+    background:linear-gradient(180deg,var(--gold2),var(--gold));color:#171307;display:flex;align-items:center;justify-content:center;gap:10px}
+  #mic.rec{background:linear-gradient(180deg,#e0564b,#b7362b);color:#fff;animation:pulse 1.4s infinite}
+  #mic:disabled{opacity:.45;animation:none}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(224,86,75,.45)}50%{box-shadow:0 0 0 12px rgba(224,86,75,0)}}
+  #status{font-size:12px;color:var(--muted);text-align:center;margin-top:8px;min-height:16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">NYVEQ <b>·</b> <span id="t-brand" data-ar="الوكيل" data-en="Agent">الوكيل</span></div>
+  <div class="tag" data-ar="نسخة تجربة" data-en="Preview">نسخة تجربة</div>
+  <div class="spacer"></div>
+  <button class="ghost" id="langBtn">English</button>
+</header>
+
+<div id="stage">
+  <canvas id="avatar"></canvas>
+  <div id="log"></div>
+  <div id="hint" data-ar="اسألني في التشطيب أو الديكور، وأنا أرد عليك بصوتي." data-en="Ask me about finishing or interior design, and I'll answer out loud.">اسألني في التشطيب أو الديكور، وأنا أرد عليك بصوتي.</div>
+</div>
+
+<footer>
+  <div class="row">
+    <input id="text" autocomplete="off" data-ph-ar="اكتب هنا لو المايك مش شغال…" data-ph-en="Type here if the mic doesn't work…" placeholder="اكتب هنا لو المايك مش شغال…">
+    <button id="send" data-ar="ابعت" data-en="Send">ابعت</button>
+  </div>
+  <button id="mic" data-ar="🎙️ دوس واتكلم" data-en="🎙️ Tap and talk">🎙️ دوس واتكلم</button>
+  <div id="status"></div>
+</footer>
+
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import { TalkingHead } from "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@1.8/modules/talkinghead.mjs";
+import { HeadAudio } from "https://cdn.jsdelivr.net/gh/met4citizen/HeadAudio@main/dist/headaudio.min.mjs";
+window.NYV = { TalkingHead, HeadAudio };
+window.dispatchEvent(new Event("nyv-ready"));
+</script>
+<script>
+const ASSETS = {
+  workletUrl: "https://cdn.jsdelivr.net/gh/met4citizen/HeadAudio@main/dist/headworklet.min.mjs",
+  modelUrl: "https://cdn.jsdelivr.net/gh/met4citizen/HeadAudio@main/dist/model-en-mixed.bin",
+  avatarUrl: "./avatar.glb"
+};
+</script>
+<script>
+(function () {
+  "use strict";
+  const { TalkingHead, HeadAudio } = window.NYV;
+  const WORKER = "https://nyveq-agent.nyveq.workers.dev";
+  const TTS_MAX = 480;
+  const $ = (id) => document.getElementById(id);
+  const STR = {
+    ar: { thinking: "بيفكر…", listening: "بسمعك…", loading: "بحمّل الأفاتار…", ready: "جاهز", ttsFail: "الصوت مش متاح دلوقتي، الرد مكتوب", micFail: "المايك مش متاح في المتصفح ده، اكتب في الخانة تحت", err: "حصلت مشكلة في الاتصال" },
+    en: { thinking: "Thinking…", listening: "Listening…", loading: "Loading the avatar…", ready: "Ready", ttsFail: "Voice unavailable right now, the reply is written", micFail: "Mic not available in this browser, type below", err: "Connection problem" }
+  };
+  let lang = "ar";
+  let sid = null;
+  try { sid = localStorage.getItem("nyveq_avatar_sid"); } catch (e) {}
+  if (!sid) {
+    sid = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    try { localStorage.setItem("nyveq_avatar_sid", sid); } catch (e) {}
+  }
+  let head = null, headaudio = null, busy = false, recog = null, listening = false;
+  const setStatus = (k, extra) => { $("status").textContent = k ? (STR[lang][k] || k) + (extra || "") : ""; };
+
+  function bubble(who, text) {
+    const d = document.createElement("div");
+    d.className = "bub " + who;
+    d.textContent = text;
+    $("log").appendChild(d);
+    $("log").scrollTop = $("log").scrollHeight;
+  }
+  function b64ToBytes(b64) {
+    const bin = atob(b64), n = bin.length, out = new Uint8Array(n);
+    for (let i = 0; i < n; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  const hasWebGL = (() => { try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch (e) { return false; } })();
+  const NOGL = { ar: "المتصفح ده مش بيدعم رسم الأفاتار (WebGL مقفول). تقدر تكلم الوكيل عادي وتسمع صوته، بس الوش مش هيظهر.", en: "This browser can't render the 3D avatar (WebGL is off). You can still chat with the agent and hear its voice; the face just won't show." };
+
+  function showNoWebGL() {
+    $("avatar").style.display = "none";
+    let box = document.getElementById("nogl");
+    if (!box) { box = document.createElement("div"); box.id = "nogl"; box.style.cssText = "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;color:#9aa0ab;font-size:14px;line-height:1.9"; $("stage").appendChild(box); }
+    box.textContent = NOGL[lang];
+  }
+
+  async function initAvatar() {
+    if (!hasWebGL) { showNoWebGL(); setStatus("ready"); return; }
+    setStatus("loading");
+    head = new TalkingHead($("avatar"), { lipsyncModules: [], cameraView: "upper", cameraDistance: -1, mixerGainSpeech: 3 });
+    const AVATAR_CDN = "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@main/avatars/mpfb.glb";
+    let av = ASSETS.avatarUrl;
+    await head.showAvatar({ url: av, body: "M", avatarMood: "neutral", lipsyncLang: "en", ttsLang: "ar-EG" },
+      (ev) => { if (ev.lengthComputable) setStatus("loading", " " + Math.min(100, Math.round(ev.loaded / ev.total * 100)) + "%"); });
+    try {
+      await head.audioCtx.audioWorklet.addModule(ASSETS.workletUrl);
+      headaudio = new HeadAudio(head.audioCtx, { visemeMinMs: 120 });
+      await headaudio.loadModel(ASSETS.modelUrl);
+      head.audioSpeechGainNode.connect(headaudio);
+      headaudio.onvalue = (key, value) => {
+        if (head.mtAvatar && head.mtAvatar[key]) Object.assign(head.mtAvatar[key], { newvalue: value, needsUpdate: true });
+      };
+      head.opt.update = headaudio.update.bind(headaudio);
+      headaudio.onstarted = () => { head.lookAtCamera(500); head.speakWithHands(); };
+    } catch (e) { console.warn("HeadAudio off:", e); }
+    setStatus("ready");
+  }
+
+  function chunk(text) {
+    const parts = text.split(/(?<=[.!?؟…،])\s+/);
+    const out = []; let cur = "";
+    for (const p of parts) {
+      if ((cur + " " + p).trim().length > TTS_MAX) { if (cur.trim()) out.push(cur.trim()); cur = p; }
+      else cur = (cur + " " + p).trim();
+    }
+    if (cur.trim()) out.push(cur.trim());
+    const flat = [];
+    for (const s of out) {
+      if (s.length <= TTS_MAX) flat.push(s);
+      else { for (let i = 0; i < s.length; i += TTS_MAX) flat.push(s.slice(i, i + TTS_MAX)); }
+    }
+    return flat;
+  }
+
+  async function speak(text, ttsLang) {
+    let spoke = false;
+    for (const part of chunk(text)) {
+      try {
+        const r = await fetch(WORKER + "/tts", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: part, lang: ttsLang })
+        });
+        if (!r.ok) throw new Error("tts " + r.status);
+        const ab = await r.arrayBuffer();
+        if (head && head.audioCtx) {
+          const buf = await head.audioCtx.decodeAudioData(ab);
+          await new Promise((res) => { head.speakAudio({ audio: buf }); setTimeout(res, buf.duration * 1000 + 250); });
+        } else {
+          const url = URL.createObjectURL(new Blob([ab], { type: "audio/wav" }));
+          await new Promise((res) => { const a = new Audio(url); a.onended = res; a.onerror = res; a.play().catch(res); });
+          URL.revokeObjectURL(url);
+        }
+        spoke = true;
+      } catch (e) { console.warn("TTS:", e); return spoke; }
+    }
+    return spoke;
+  }
+
+  async function ask(text) {
+    if (!text || busy) return;
+    busy = true; $("send").disabled = true;
+    bubble("user", text);
+    setStatus("thinking");
+    try {
+      const r = await fetch(WORKER + "/site/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sid: sid, text: text, lang: lang })
+      });
+      if (!r.ok) throw new Error("chat " + r.status);
+      const j = await r.json();
+      const replyLang = j.lang || lang;
+      const replies = (j.replies && j.replies.length) ? j.replies : (j.reply ? [j.reply] : []);
+      let spokeAny = true;
+      for (const rep of replies) {
+        bubble("agent", rep);
+        const ok = await speak(rep, replyLang);
+        if (!ok) spokeAny = false;
+      }
+      setStatus(spokeAny ? "ready" : "ttsFail");
+    } catch (e) { console.error(e); setStatus("err"); }
+    finally { busy = false; $("send").disabled = false; $("text").value = ""; }
+  }
+
+  $("send").addEventListener("click", () => ask($("text").value.trim()));
+  $("text").addEventListener("keydown", (e) => { if (e.key === "Enter") ask($("text").value.trim()); });
+
+  function initRecog() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    const r = new SR();
+    r.interimResults = false; r.maxAlternatives = 1;
+    r.onstart = () => { listening = true; $("mic").classList.add("rec"); setStatus("listening"); };
+    r.onend = () => { listening = false; $("mic").classList.remove("rec"); };
+    r.onerror = (e) => { listening = false; $("mic").classList.remove("rec"); if (e.error !== "aborted" && e.error !== "no-speech") setStatus("micFail"); };
+    r.onresult = (e) => { const t = e.results[0][0].transcript; $("text").value = t; ask(t); };
+    return r;
+  }
+
+  $("mic").addEventListener("click", async () => {
+    if (head && head.audioCtx && head.audioCtx.state !== "running") { try { await head.audioCtx.resume(); } catch (e) {} }
+    if (listening) { if (recog) recog.stop(); return; }
+    recog = recog || initRecog();
+    if (!recog) { setStatus("micFail"); $("text").focus(); return; }
+    recog.lang = lang === "ar" ? "ar-EG" : "en-US";
+    try { recog.start(); } catch (e) { setStatus("micFail"); }
+  });
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.querySelectorAll("[data-ar]").forEach((el) => { el.textContent = el.dataset[lang]; });
+    document.querySelectorAll("[data-ph-ar]").forEach((el) => { el.placeholder = el.dataset[lang === "ar" ? "phAr" : "phEn"]; });
+    $("langBtn").textContent = lang === "ar" ? "English" : "العربية";
+    if (!hasWebGL) showNoWebGL();
+    if (head) setStatus("ready");
+  }
+  $("langBtn").addEventListener("click", () => { lang = lang === "ar" ? "en" : "ar"; applyLang(); });
+
+  function boot(){
+    applyLang();
+    initAvatar().catch((e) => { console.error(e); $("status").textContent = String(e); });
+  }
+  if (window.NYV) boot(); else window.addEventListener("nyv-ready", boot);
+})();
+</script>
+</body>
+</html>
