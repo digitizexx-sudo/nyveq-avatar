@@ -126,14 +126,19 @@ const ASSETS = {
     if (!hasWebGL || !TalkingHead) { showNoWebGL(); setStatus("ready"); return; }
     setStatus("loading");
     head = new TalkingHead($("avatar"), { lipsyncModules: [], cameraView: "upper", cameraDistance: -1, mixerGainSpeech: 3 });
-    const AVATAR_CDN = "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@main/avatars/mpfb.glb";
+    const AVATAR_SOURCES = [
+      ASSETS.avatarUrl,
+      "https://nyveq-agent.nyveq.workers.dev/avatar.glb",
+      "https://cdn.jsdelivr.net/gh/met4citizen/TalkingHead@main/avatars/mpfb.glb"
+    ];
     const avOpts = { body: "M", avatarMood: "neutral", lipsyncLang: "en", ttsLang: "ar-EG" };
-    try {
-      await head.showAvatar(Object.assign({ url: ASSETS.avatarUrl }, avOpts), (ev) => { if (ev.lengthComputable) setStatus("loading", " " + Math.min(100, Math.round(ev.loaded / ev.total * 100)) + "%"); });
-    } catch (e) {
-      console.warn("local avatar failed, using CDN:", e);
-      await head.showAvatar(Object.assign({ url: AVATAR_CDN }, avOpts));
+    const onProg = (ev) => { if (ev.lengthComputable) setStatus("loading", " " + Math.min(100, Math.round(ev.loaded / ev.total * 100)) + "%"); };
+    let shown = false;
+    for (const src of AVATAR_SOURCES) {
+      try { await head.showAvatar(Object.assign({ url: src }, avOpts), onProg); shown = true; break; }
+      catch (e) { console.warn("avatar source failed:", src, e); }
     }
+    if (!shown) { showNoWebGL(); setStatus("ready"); return; }
     try {
       await head.audioCtx.audioWorklet.addModule(ASSETS.workletUrl);
       headaudio = new HeadAudio(head.audioCtx, { visemeMinMs: 120 });
